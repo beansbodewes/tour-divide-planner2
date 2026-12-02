@@ -1074,7 +1074,8 @@ function normalizeBikePlanItem(item, fallbackName = "Gear item", migrateSuggesti
     name,
     placeholder,
     packed: Boolean(item?.packed),
-    weight: item?.weight === 0 || item?.weight ? String(item.weight) : ""
+    weight: item?.weight === 0 || item?.weight ? String(item.weight) : "",
+    weightUnit: item?.weightUnit === "g" ? "g" : "lb"
   };
 }
 
@@ -1159,7 +1160,8 @@ function collectBikePlanStateFromDom() {
             name: String(row.querySelector("[data-bike-item-name]")?.value || ""),
             placeholder: String(row.querySelector("[data-bike-item-name]")?.placeholder || fallbackMeta.items?.[index] || "Gear item"),
             packed: Boolean(row.querySelector("[data-bike-packed]")?.checked),
-            weight: String(row.querySelector("[data-bike-weight]")?.value || "")
+            weight: String(row.querySelector("[data-bike-weight]")?.value || ""),
+            weightUnit: row.querySelector("[data-bike-weight-unit]")?.value === "g" ? "g" : "lb"
           }))
         };
       })
@@ -1230,6 +1232,16 @@ function updateBikePlanSummary() {
     <span><strong>${bikes.length}</strong> ${bikes.length === 1 ? "bike" : "bikes"}</span>
     <span><strong>${bags.length}</strong> bags</span>
   `;
+  bikePlanGrid.querySelectorAll("[data-bike-plan-bike]").forEach((section, bikeIndex) => {
+    const bike = bikes[bikeIndex];
+    if (!bike) return;
+    const meta = section.querySelector("[data-bike-plan-meta]");
+    if (meta) meta.textContent = `${bike.bags.length} bags · ${formatBikePlanWeight(getBikePlanBikeWeight(bike))}`;
+    section.querySelectorAll("[data-bike-bag]").forEach((card, bagIndex) => {
+      const total = card.querySelector(".bike-bag-total");
+      if (total && bike.bags[bagIndex]) total.textContent = `Bag weight: ${formatBikePlanWeight(calculateBikePlanBagWeight(bike.bags[bagIndex]))}`;
+    });
+  });
   if (bikePlanTotalWeight) {
     bikePlanTotalWeight.hidden = !state.useWeights;
     bikePlanTotalWeight.innerHTML = `Total carry weight: <strong>${weightText}</strong>`;
@@ -1242,7 +1254,10 @@ function formatBikePlanWeight(value) {
 }
 
 function calculateBikePlanBagWeight(bag) {
-  return (bag.items || []).reduce((sum, item) => sum + (Number.parseFloat(item.weight) || 0), 0);
+  return (bag.items || []).reduce((sum, item) => {
+    const weight = Math.max(0, Number.parseFloat(item.weight) || 0);
+    return sum + (item.weightUnit === "g" ? weight / 453.59237 : weight);
+  }, 0);
 }
 
 function setBikePlanWeightMode(useWeights) {
@@ -1340,6 +1355,7 @@ function renderBikePlan(state = loadStoredBikePlanState()) {
     bikeTitle.dataset.bikeLabel = "true";
     const bikeMeta = document.createElement("p");
     bikeMeta.className = "bike-plan-bike-meta";
+    bikeMeta.dataset.bikePlanMeta = "true";
     bikeMeta.textContent = `${bikeState.bags.length} bags · ${formatBikePlanWeight(getBikePlanBikeWeight(bikeState))}`;
     bikeCopy.append(bikeKicker, bikeTitle, bikeMeta);
 
@@ -1423,19 +1439,25 @@ function renderBikePlan(state = loadStoredBikePlanState()) {
         const itemWeight = document.createElement("input");
         itemWeight.type = "number";
         itemWeight.min = "0";
-        itemWeight.step = "0.1";
+        itemWeight.step = "any";
         itemWeight.value = item.weight;
-        itemWeight.placeholder = "lb";
-        itemWeight.setAttribute("aria-label", `${item.name || item.placeholder || "Item"} weight in pounds`);
+        itemWeight.placeholder = "Weight";
+        itemWeight.setAttribute("aria-label", `${item.name || item.placeholder || "Item"} weight`);
         itemWeight.dataset.bikeWeight = "true";
         itemWeight.className = "bike-bag-weight-input";
+        const weightUnit = document.createElement("select");
+        weightUnit.dataset.bikeWeightUnit = "true";
+        weightUnit.className = "bike-bag-weight-unit";
+        weightUnit.setAttribute("aria-label", `${item.name || item.placeholder || "Item"} weight unit`);
+        weightUnit.innerHTML = '<option value="lb">lb</option><option value="g">g</option>';
+        weightUnit.value = item.weightUnit;
         const removeItemBtn = document.createElement("button");
         removeItemBtn.className = "btn bike-bag-remove-item-btn";
         removeItemBtn.type = "button";
         removeItemBtn.textContent = "-";
         removeItemBtn.setAttribute("aria-label", `Remove ${item.name || item.placeholder || "item"}`);
         removeItemBtn.dataset.bikeRemoveItem = "true";
-        row.append(checked, name, itemWeight, removeItemBtn);
+        row.append(checked, name, itemWeight, weightUnit, removeItemBtn);
         items.appendChild(row);
       });
 

@@ -1768,7 +1768,7 @@ body.home-only-mode .tab-panel {
 
 .bike-bag-item {
   display: grid;
-  grid-template-columns: auto 1fr minmax(4.4rem, 0.32fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) minmax(4rem, 0.32fr) auto auto;
   gap: 0.45rem;
   align-items: center;
 }
@@ -1781,6 +1781,7 @@ body.home-only-mode .tab-panel {
 
 .bike-bag-item input[type="text"],
 .bike-bag-item input[type="number"],
+.bike-bag-weight-unit,
 .bike-bag-notes {
   width: 100%;
   border: 1px solid #cdbfa8;
@@ -1791,7 +1792,8 @@ body.home-only-mode .tab-panel {
 }
 
 .bike-bag-item input[type="text"],
-.bike-bag-item input[type="number"] {
+.bike-bag-item input[type="number"],
+.bike-bag-weight-unit {
   padding: 0.45rem 0.55rem;
 }
 
@@ -1822,6 +1824,7 @@ body.home-only-mode .tab-panel {
 }
 
 .bike-plan-no-weights .bike-bag-weight-input,
+.bike-plan-no-weights .bike-bag-weight-unit,
 .bike-plan-no-weights .bike-bag-total,
 .bike-plan-no-weights #bike-plan-total-weight,
 .bike-plan-no-weights .bike-plan-summary span[data-bike-weight-summary] {

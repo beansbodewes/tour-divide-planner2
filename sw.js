@@ -1,4 +1,4 @@
-const CACHE_NAME = "bikepack-route-pwa-v136";
+const CACHE_NAME = "bikepack-route-pwa-v137";
 const CORE_ASSETS = [
   "./",
   "./index.html",
