@@ -3588,3 +3588,13 @@ body.custom-builder-only-mode #planner-subhead {
     max-width: 100%;
   }
 }
+
+/* Group site destinations separately from the rider's saved routes. */
+.route-switcher { display: grid; gap: 0; }
+.nav-group { display: flex; align-items: baseline; gap: 1rem; padding: .7rem 0; border-top: 1px solid #ded5c6; }
+.nav-group-label { flex: 0 0 6rem; color: #5a645f; font-size: .73rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.nav-group-links { display: flex; flex-wrap: wrap; gap: .4rem; }
+.nav-group .route-btn { padding: .48rem .85rem; font-size: .9rem; }
+.nav-empty { color: #68736b; font-size: .85rem; }
+.nav-empty[hidden] { display: none; }
+@media (max-width: 600px) { .nav-group { display: block; } .nav-group-label { display: block; margin-bottom: .5rem; } }

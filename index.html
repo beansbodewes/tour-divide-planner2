@@ -21,7 +21,7 @@
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin=""
     />
-    <link rel="stylesheet" href="styles.css?v=51" />
+    <link rel="stylesheet" href="styles.css?v=52" />
   </head>
   <body>
     <div class="bg-grid" aria-hidden="true"></div>
@@ -98,22 +98,38 @@
       </div>
       <section class="route-switcher-wrap">
         <div class="route-switcher-head">
-          <p class="route-switcher-label">Route Collection</p>
+          <p class="route-switcher-label">Navigation</p>
           <div class="route-switcher-account">
             <p id="header-account-email" class="header-account-email" hidden>Signed in: you@example.com</p>
             <button id="header-sign-out-btn" class="btn route-switcher-sign-out-btn" type="button" hidden>Sign Out</button>
           </div>
         </div>
-        <nav class="route-switcher" aria-label="Choose route family">
-          <button id="home-view-btn" class="route-btn" type="button">Home</button>
-          <button id="how-to-view-btn" class="route-btn route-btn-accent" type="button">How To</button>
-          <button id="published-routes-view-btn" class="route-btn" type="button">Route Collection</button>
-          <button class="route-btn route-btn-accent" data-route="custom_ride" type="button">Create Your Own Ride</button>
-          <button id="my-route-shortcut-btn" class="route-btn route-btn-my" data-route="my_route" type="button" hidden>My Route</button>
-          <button id="live-tracker-view-btn" class="route-btn route-btn-accent" type="button">Live Tracker</button>
-          <button id="customer-service-view-btn" class="route-btn route-btn-accent" type="button">Customer Service</button>
-          <button id="donations-view-btn" class="route-btn route-btn-accent" type="button">Donations + Suggestions</button>
-          <button id="admin-view-btn" class="route-btn route-btn-accent" type="button" hidden>Admin</button>
+        <nav class="route-switcher" aria-label="Site navigation">
+          <div class="nav-group">
+            <span class="nav-group-label">Explore</span>
+            <div class="nav-group-links">
+              <button id="home-view-btn" class="route-btn" type="button">Home</button>
+              <button id="published-routes-view-btn" class="route-btn" type="button">Route Collection</button>
+              <button class="route-btn" data-route="custom_ride" type="button">Create a Ride</button>
+              <button id="live-tracker-view-btn" class="route-btn" type="button">Live Tracker</button>
+            </div>
+          </div>
+          <div class="nav-group" id="saved-routes-group">
+            <span class="nav-group-label">Your routes</span>
+            <div class="nav-group-links" id="saved-routes-links">
+              <button id="my-route-shortcut-btn" class="route-btn route-btn-my" data-route="my_route" type="button" hidden>My Route</button>
+            </div>
+            <span class="nav-empty" id="saved-routes-empty">Pin a route or create a ride to keep it here.</span>
+          </div>
+          <div class="nav-group">
+            <span class="nav-group-label">More</span>
+            <div class="nav-group-links">
+              <button id="how-to-view-btn" class="route-btn" type="button">How To</button>
+              <button id="customer-service-view-btn" class="route-btn" type="button">Customer Service</button>
+              <button id="donations-view-btn" class="route-btn" type="button">Donations + Suggestions</button>
+              <button id="admin-view-btn" class="route-btn" type="button" hidden>Admin</button>
+            </div>
+          </div>
         </nav>
         <p id="route-switcher-note" class="route-switcher-note">Choose a route or open a site section.</p>
       </section>
@@ -1123,7 +1139,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="coros-dura.js?v=3"></script>
-    <script src="script.js?v=107"></script>
+    <script src="script.js?v=108"></script>
     <script>
       (function ensureFreshBuildAcrossBrowsers() {
         const BUILD_KEY = "bikepack-build-version";

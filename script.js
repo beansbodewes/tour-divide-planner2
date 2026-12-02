@@ -511,6 +511,8 @@ let cloudSyncTimer = null;
 let cloudSyncInFlight = false;
 let cloudSyncQueued = false;
 let cloudLoadInProgress = false;
+let cloudLoadQueued = false;
+let cloudHydrationPending = false;
 let cloudLoadRetryTimer = null;
 let signOutInProgress = false;
 let lastUserInputAt = 0;
@@ -1881,6 +1883,7 @@ async function syncUiToLocation(options = {}) {
   const nextViewMode = viewModeFromUrl();
   const routeChanged = Boolean(options.forceRouteRefresh || nextRouteId !== appliedRouteId);
   const shouldLoadCloud = Boolean(options.forceCloudLoad || (routeChanged && authUser));
+  if (shouldLoadCloud && authUser) cloudHydrationPending = true;
 
   if (requestedRouteId && requestedRouteId !== nextRouteId) {
     const canonicalUrl = new URL(appUrlForView(nextRouteId, nextViewMode), window.location.href);
@@ -1917,7 +1920,7 @@ async function syncUiToLocation(options = {}) {
   }
 
   setViewMode(nextViewMode);
-  if (shouldLoadCloud && !cloudLoadInProgress && !isUserActivelyEditingPlanner()) {
+  if (shouldLoadCloud) {
     await loadCloudData();
   }
   appliedRouteId = nextRouteId;
@@ -2928,10 +2931,16 @@ function setBuiltinRoutePinned(routeId, pinned) {
   scheduleCloudSync();
 }
 
+function updateSavedRoutesEmptyState() {
+  const links = document.getElementById("saved-routes-links");
+  const empty = document.getElementById("saved-routes-empty");
+  if (links && empty) empty.hidden = Boolean(links.querySelector(".route-btn:not([hidden])"));
+}
+
 function renderPinnedBuiltinRouteButtons() {
-  if (!routeSwitcherNav) return;
-  routeSwitcherNav.querySelectorAll(".route-btn-builtin-route").forEach((node) => node.remove());
-  const insertBeforeNode = routeSwitcherNav.querySelector('.route-btn[data-route="custom_ride"]') || null;
+  const links = document.getElementById("saved-routes-links");
+  if (!links) return;
+  links.querySelectorAll(".route-btn-builtin-route").forEach((node) => node.remove());
   getPinnedBuiltinRouteIds().forEach((routeId) => {
     const route = ROUTES[routeId];
     if (!route) return;
@@ -2940,17 +2949,15 @@ function renderPinnedBuiltinRouteButtons() {
     button.type = "button";
     button.dataset.route = routeId;
     button.textContent = route.label;
-    if (insertBeforeNode && routeSwitcherNav.contains(insertBeforeNode)) {
-      routeSwitcherNav.insertBefore(button, insertBeforeNode);
-    } else {
-      routeSwitcherNav.appendChild(button);
-    }
+    links.appendChild(button);
   });
+  updateSavedRoutesEmptyState();
 }
 
 function renderCustomRouteButtons() {
-  if (!routeSwitcherNav) return;
-  routeSwitcherNav.querySelectorAll(".route-btn-user-route").forEach((node) => node.remove());
+  const links = document.getElementById("saved-routes-links");
+  if (!links) return;
+  links.querySelectorAll(".route-btn-user-route").forEach((node) => node.remove());
   loadCustomRouteRegistry().forEach((entry) => {
     ensureCustomRouteDefinition(entry.id, entry.name);
     const published = activePublishedRouteForRouteId(entry.id);
@@ -2967,19 +2974,9 @@ function renderCustomRouteButtons() {
       badge.textContent = "Published";
       button.appendChild(badge);
     }
-    try {
-      const preferredInsertNode = customerServiceViewBtn || donationsViewBtn || null;
-      const insertBeforeNode =
-        preferredInsertNode && routeSwitcherNav.contains(preferredInsertNode) ? preferredInsertNode : null;
-      if (insertBeforeNode && routeSwitcherNav.contains(insertBeforeNode)) {
-        routeSwitcherNav.insertBefore(button, insertBeforeNode);
-      } else {
-        routeSwitcherNav.appendChild(button);
-      }
-    } catch {
-      routeSwitcherNav.appendChild(button);
-    }
+    links.appendChild(button);
   });
+  updateSavedRoutesEmptyState();
 }
 
 function buildCurrentRouteAccountSnapshot() {
@@ -8518,6 +8515,7 @@ function renderMapPlanSelection() {
 }
 
 async function pushCloudData() {
+  if (cloudLoadInProgress || cloudHydrationPending) return { ok: false, message: "Waiting for saved data to load before syncing." };
   if (cloudSyncInFlight) {
     cloudSyncQueued = true;
     return { ok: false, queued: true, message: "Sync already in progress. Queued next sync." };
@@ -8744,7 +8742,7 @@ async function saveSignedInStateBeforeSignOut() {
 }
 
 async function loadCloudData() {
-  if (cloudLoadInProgress) return;
+  if (cloudLoadInProgress) { cloudLoadQueued = true; return; }
   if (isUserActivelyEditingPlanner()) {
     if (cloudLoadRetryTimer) clearTimeout(cloudLoadRetryTimer);
     cloudLoadRetryTimer = setTimeout(() => {
@@ -8757,7 +8755,10 @@ async function loadCloudData() {
   try {
   if (!cloudReady()) return;
   const routeId = getRouteFromUrl();
+  const loadUserId = authUser.uid;
+  const loadIsCurrent = () => authUser?.uid === loadUserId && getRouteFromUrl() === routeId;
   if (isRouteBuilderActive()) {
+    cloudHydrationPending = false;
     setCloudStatus("Create Your Own Ride is ready. Upload GPX and click Create Route.");
     return;
   }
@@ -8804,10 +8805,11 @@ async function loadCloudData() {
         const accountStateSnap = await firestoreDb.collection(ACCOUNT_STATE_COLLECTION).doc(accountStateDocId).get();
         if (accountStateSnap?.exists) {
           accountStateData = accountStateSnap.data() || {};
+          if (!loadIsCurrent()) { cloudLoadQueued = true; return; }
           applyAccountStatePayload(accountStateData);
         }
-      } catch {
-        // Ignore account-state read failures so route load can still continue.
+      } catch (error) {
+        throw new Error(`Could not load account data: ${error?.message || "connection error"}`);
       }
     }
     let data = null;
@@ -8827,6 +8829,8 @@ async function loadCloudData() {
       const snapshot = await firestoreDb.collection(PROFILE_COLLECTION).doc(docId).get();
       if (snapshot.exists) data = snapshot.data() || {};
     }
+    if (!loadIsCurrent()) { cloudLoadQueued = true; return; }
+    cloudHydrationPending = false;
     if (!data) {
       const accountRouteSnapshot = getAccountRouteSnapshot(accountStateData, routeId);
       if (accountRouteSnapshot) {
@@ -8915,12 +8919,18 @@ async function loadCloudData() {
   }
   } finally {
     cloudLoadInProgress = false;
+    if (cloudLoadQueued) {
+      cloudLoadQueued = false;
+      if (authUser) void loadCloudData();
+    }
   }
 }
 
 async function bootstrapSignedInUser(user, version = authStateVersion, previousUser = null) {
   authUser = user || null;
   if (!authUser) return;
+  cloudHydrationPending = true;
+  if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
   if (!previousUser) {
     runtimeCustomRoutePayloads.clear();
     pruneNamedCustomRouteDefinitions([]);
@@ -8985,7 +8995,6 @@ async function bootstrapSignedInUser(user, version = authStateVersion, previousU
       }
     }, 120);
   }
-  scheduleCloudSync();
   setAuthBusyState(false);
 }
 
@@ -9050,6 +9059,11 @@ async function initCloud() {
 
     if (manualSignOutInProgress && user) return;
     authUser = user || null;
+    if (user && previousUser?.uid === user.uid) {
+      updateAccountToggleLabel();
+      updateSignedInIndicators();
+      return;
+    }
     if (user) {
       await bootstrapSignedInUser(user, version, previousUser);
       return;
@@ -14076,7 +14090,7 @@ async function handleSignOutClick() {
     }
     await firebaseAuth.signOut();
     authUser = null;
-    purgeSignedInDataFromDevice(previousEmail);
+    if (finalSave?.ok) purgeSignedInDataFromDevice(previousEmail);
     resetUiAfterSignOut();
     setCloudStatus("Sign in to load your saved routes and keep changes synced automatically.");
     setMyRouteShortcutVisible(false);
